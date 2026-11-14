@@ -18,6 +18,8 @@ Tech Byte Tips brings you another video tutorial to breathe life into old hardwa
 
 In this tutorial, we are going to use an old computer with an old AMD graphics card to run a local substitute for Haiku with Claude Code.  We are basically building our own personal and local inference server.
 
+**IMPORTANT:  If you decide to use Bartowski's Qwen3.5-4B you can increase your context to 128K due to its better usage of the KVCache.**
+
 ## Pre-Requisites
 
 Here are the requirements to complete the goal of this tutorial with an example of what I am using.

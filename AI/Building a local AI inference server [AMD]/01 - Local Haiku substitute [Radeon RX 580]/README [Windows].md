@@ -22,6 +22,8 @@ In this tutorial, we are going to use an old computer with an AMD Radeon RX 580 
 
 By the end of this guide, you will have a dedicated Windows 10 AI inference server running Qwen3-4B through `llama.cpp` and exposing an OpenAI-compatible API endpoint that can later be integrated into Claude Code Router or other AI tooling.
 
+**IMPORTANT:  If you decide to use Bartowski's Qwen3.5-4B you can increase your context to 128K due to its better usage of the KVCache.**
+
 ---
 
 # Pre-Requisites
