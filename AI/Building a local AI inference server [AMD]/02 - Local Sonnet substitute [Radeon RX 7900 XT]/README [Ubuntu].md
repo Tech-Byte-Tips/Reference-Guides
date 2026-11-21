@@ -350,8 +350,16 @@ Let's continue...
 1. Download the "`Sonnet`" model from Hugginface
 
     ```
+    cd ~
     hf download bartowski/Qwen_Qwen3.6-27B-GGUF Qwen_Qwen3.6-27B-Q4_K_M.gguf --local-dir .
     mv Qwen_Qwen3.6-27B-Q4_K_M.gguf Qwen3.6-27B-Q4_K_M.gguf
+    ls -lh
+    ```
+
+    ```
+    cd ~
+    hf download bartowski/Qwen_Qwen3.6-35B-A3B-GGUF Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf --local-dir .
+    mv Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf Qwen3.6-35B-A3B-Q4_K_M.gguf
     ls -lh
     ```
 
@@ -370,7 +378,7 @@ Let's continue...
       -tb 6 \
       --ctx-size 49152 \
       --host 0.0.0.0 \
-      --port 8003
+      --port 8002
     ```
 
 2. Open another terminal and query the server to see if it is being served
@@ -378,13 +386,13 @@ Let's continue...
     In Linux:
 
     ```
-    curl http://<machine ip>:8003/v1/models
+    curl http://<machine ip>:8002/v1/models
     ```
 
     In Windows:
 
     ```
-    (curl http://<machine ip>:8003/v1/models).Content
+    (curl http://<machine ip>:8002/v1/models).Content
     ```
 
     If you see a JSON response like this, everything is good.
@@ -462,6 +470,7 @@ Let's continue...
       -m ~/Qwen3.6-27B-Q4_K_M.gguf \
       -dev Vulkan0 \
       -ngl 999 \
+      --ctx-size 49152 \
       -t 6 \
       -tb 6 \
       -p "Explain what a Python dictionary is."
@@ -482,7 +491,7 @@ Let's continue...
       -tb 6 \
       --ctx-size 49152 \
       --host 0.0.0.0 \
-      --port 8003
+      --port 8002
     ```
 
 5. Ask it to answer a question using the server API endpoint
@@ -498,7 +507,7 @@ Let's continue...
     } | ConvertTo-Json -Depth 10
 
     Invoke-RestMethod `
-        -Uri "http://<machine ip>:8003/v1/chat/completions" `
+        -Uri "http://<machine ip>:8002/v1/chat/completions" `
         -Method Post `
         -ContentType "application/json" `
         -Body $body
@@ -523,7 +532,7 @@ Let's continue...
     Open the following URL in the browser
 
     ```
-    http://<machine ip>:8003/v1/models
+    http://<machine ip>:8002/v1/models
     ```
 
     You should see the model that is available in the reply.
@@ -553,7 +562,8 @@ We have validate that everything works.  Now we need to make it so that the mach
     │
     ├── models/
     │   └── sonnet/
-    │       └── Qwen3-4B-Q4_K_M.gguf
+    │       |── Qwen3-27B-Q4_K_M.gguf
+    │       └── Qwen3-35B-A3B-Q4_K_M.gguf
     │
     ├── logs/
     │   └── sonnet.log
@@ -568,6 +578,7 @@ We have validate that everything works.  Now we need to make it so that the mach
 2. Let's relocate our `Sonnet` model to its folder
 
     ```
+    mv ~/Qwen3.6-27B-Q4_K_M.gguf ~/llama/models/sonnet/
     mv ~/Qwen3.6-35B-A3B-Q4_K_M.gguf ~/llama/models/sonnet/
     ```
 
@@ -588,7 +599,7 @@ We have validate that everything works.  Now we need to make it so that the mach
       -tb 6 \
       --ctx-size 49152 \
       --host 0.0.0.0 \
-      --port 8003
+      --port 8002
     ```
 
     Press `CTRL + C` to exit.
@@ -614,7 +625,7 @@ We have validate that everything works.  Now we need to make it so that the mach
       --parallel 1 \
       --sleep-idle-seconds 300 \
       --host 0.0.0.0 \
-      --port 8003
+      --port 8002
     ```
 
     *NOTE: We are telling it to use 48K of context because after that, it exceeds the VRAM capacity and inference goes down a cliff.*
@@ -693,7 +704,7 @@ Press `CTRL + C` to exit.
 13. Check in the browser for a reply from the server
 
     ```
-    http://<machine ip>:8003/v1/models
+    http://<machine ip>:8002/v1/models
     ```
 
 14. Reboot the machine to validate that it starts automatically
