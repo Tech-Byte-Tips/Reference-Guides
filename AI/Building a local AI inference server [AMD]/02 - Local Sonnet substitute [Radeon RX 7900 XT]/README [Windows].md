@@ -490,6 +490,7 @@ Contents:
 
 C:\LLM\llama.cpp\llama-server.exe ^
   -m C:\LLM\models\sonnet\Qwen3.6-27B-Q4_K_M.gguf ^
+  --alias "Qwen3.6-27B-Q4_K_M" ^
   -dev Vulkan0 ^
   -ngl 999 ^
   -t 6 ^
@@ -621,6 +622,15 @@ Typical resource usage:
 | CPU | Moderate during inference |
 
 Actual usage may vary depending on prompt size and active context.
+
+# Allowing requests through the Windows Firewall
+
+You won't be able to access the Llama.cpp and the model without first allowing connections to come in through the Windows Firewall.  Do the following to allow it:
+
+1. Press thet `Start` button.
+2. Type `firewall`.
+3. Click the `Windows Defender Firewall with Advanced Security` icon.
+4. Make sure that you have an entry for the llama-server.  It should have been created automatically when you were prompted.
 
 ---
 

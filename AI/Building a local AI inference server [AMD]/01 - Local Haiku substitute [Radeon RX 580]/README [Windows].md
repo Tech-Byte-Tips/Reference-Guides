@@ -474,6 +474,7 @@ Contents:
 
 C:\LLM\llama.cpp\llama-server.exe ^
   -m C:\LLM\models\haiku\Qwen3-4B-Q4_K_M.gguf ^
+  --alias "Qwen3.6-4B-Q4_K_M" ^
   -dev Vulkan0 ^
   -ngl 999 ^
   -t 4 ^
@@ -615,6 +616,15 @@ You should observe approximately:
 | CPU | Negligible impact |
 
 The exact amount depends on active requests and context size.
+
+# Allowing requests through the Windows Firewall
+
+You won't be able to access the Llama.cpp and the model without first allowing connections to come in through the Windows Firewall.  Do the following to allow it:
+
+1. Press thet `Start` button.
+2. Type `firewall`.
+3. Click the `Windows Defender Firewall with Advanced Security` icon.
+4. Make sure that you have an entry for the llama-server.  It should have been created automatically when you were prompted.
 
 ---
 

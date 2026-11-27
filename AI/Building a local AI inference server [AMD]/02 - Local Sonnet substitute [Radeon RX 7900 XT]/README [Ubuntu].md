@@ -617,6 +617,7 @@ We have validate that everything works.  Now we need to make it so that the mach
 
     ~/llama.cpp/build/bin/llama-server \
       -m ~/llama/models/sonnet/Qwen3.6-35B-A3B-Q4_K_M.gguf \
+      --alias "Qwen3.6-35B-A3B-Q4_K_M" \
       -dev Vulkan0 \
       -ngl 999 \
       -t 6 \
