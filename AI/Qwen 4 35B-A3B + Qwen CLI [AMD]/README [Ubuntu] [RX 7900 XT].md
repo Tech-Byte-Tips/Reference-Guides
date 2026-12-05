@@ -359,6 +359,12 @@ Let's continue...
 
     We are using the Bartowski repository because the official Qwen repository does not provide the model in GGUF format.
 
+    We also need to download the image processing model to enable it to read images and videos.
+
+    ```
+    wget -O mmproj-Qwen4-35B-A3B-Q8_0.gguf https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-Q8_0.gguf
+    ```
+
 ## Testing our `Opus`
 
 1. Launch the model with the following command
