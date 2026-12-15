@@ -207,6 +207,10 @@ In other words, we want to confirm that Proxmox has released the hardware so tha
             Kernel modules: ccp
     ```
 
+# Setting up the VM
+
+This section covers the elements related to the inference server virtual machine.
+
 ## 7. Create the AI Server VM:
 
 Here are the required settings to get the GPU working inside an Ubuntu 24.04 VM.
@@ -294,9 +298,15 @@ I want to pass a 1TB NVME drive as the drive for this VM instead of creating a v
     df -h
     ```
 
+6. If the machine continues to boot from the PXE (net0) device, use the following command to assign the `SCSI1` as the boot target:
+
+    ```
+    qm set 100 --boot order=scsi1
+    ```
+
 ## 10. Increase the amount of memory that can be used by the GPU inside the VM
 
-At this point, we have a VM that can use the GPU but we need to make sure that our VM can use a lot of our available unified RAM.  These steps guarantee that our GPU can use as much as we need from the pool of 122GB assigned to the VM.
+At this point, we have a VM that can use the GPU but we need to make sure that our VM can use a lot of our available unified RAM.  These steps guarantee that our GPU can use as much as we need from the pool of 112GB assigned to the VM.
 
 1. Install packages that will help us achieve this:
 
@@ -444,7 +454,7 @@ Should show `7.0.0-34-generic` or later instead of `6.8.x`.
 
     This means that the graphics card is properly accessible in Ubuntu.
 
-## Success!
+# Success!
 
 At this point, our Strix Halo machine is running Proxmox and we have an Ubuntu VM with full control of our GPU and a pool of 96GB of the unified RAM for use.
 
