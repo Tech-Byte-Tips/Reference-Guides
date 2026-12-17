@@ -353,106 +353,342 @@ At this point, we have a VM that can use the GPU but we need to make sure that o
 
 7. Should also report: `25165824`
 
-## 11. Installing ROCm
+## 11. Installing ROCm 10.2
 
-We need to install ROCm to run our Llama.cpp server with the best performance in an AMD GPU.
+We need to install AMD ROCm to run our llama.cpp inference server using the integrated Radeon 8060S GPU in the AMD Ryzen AI Max+ 395 (Strix Halo) system.
 
-Our current kernel is not optimized for our AMD GPU.
+We will use **ROCm 10.2.0**, which supports the `gfx1151` GPU architecture.
+
+Unlike the older ROCm installation method, ROCm 10.2 uses AMD's newer package repository and `amdrocm-*` packages.
+
+### 1. Install the Ubuntu Hardware Enablement kernel
+
+Strix Halo requires specific Linux kernel fixes for GPU compute, memory management, and GPU queue creation.
+
+For Ubuntu 24.04, AMD's current guidance requires the HWE kernel. The minimum supported HWE kernel for this platform is `6.17.0-19.19~24.04.2` or later.
+
+Install the HWE kernel:
+
+```
+sudo apt update -y
+sudo apt install -y linux-generic-hwe-24.04
+sudo reboot
+```
+
+### 2. Verify the active kernel
+
+After rebooting, verify the installed kernel:
 
 ```
 uname -r
 ```
 
-1. Make sure to have the kernel with the Hardware Enablement for amdgpu in the guest machine:
+Our system is currently running:
 
-    ```
-    sudo apt install -y linux-generic-hwe-24.04
-    sudo reboot
-    ```
+```
+7.0.0-44-generic
+```
 
-2. After the reboot, verify that the kernel is active:
+This satisfies the kernel requirement.
 
-    ```
-    uname -r
-    ```
+### 3. Install the ROCm installation prerequisites
 
-Should show `7.0.0-34-generic` or later instead of `6.8.x`.
+Install the basic tools required to configure the AMD repository and build software:
 
-3. Install the build pre-requisites:
+```
+sudo apt update -y
+sudo apt install -y build-essential wget gpg
+```
 
-    ```
-    sudo apt update -y
-    sudo apt install -y build-essential dkms linux-headers-$(uname -r)
-    ```
+We are using Ubuntu's built-in AMDGPU kernel driver. Do not install a separate AMDGPU DKMS driver for this Strix Halo configuration.
 
-4. Install the ROCm 7.2 stack:
+### 4. Add the official AMD ROCm 10.2 repository
 
-    ```
-    wget -q https://repo.radeon.com/amdgpu-install/7.2/ubuntu/noble/amdgpu-install_7.2.70200-1_all.deb -O /tmp/amdgpu-install.deb
-    sudo apt install -y /tmp/amdgpu-install.deb
-    sudo amdgpu-install -y --usecase=rocm --no-dkms
-    ```
+Create the directory for APT signing keys:
 
-5. Add our user to the required groups:
+```
+sudo mkdir --parents --mode=0755 /etc/apt/keyrings
+```
 
-    ```
-    sudo usermod -a -G render,video $LOGNAME
-    ```
+Download and install AMD's ROCm repository signing key:
 
-6. Verify ROCm works:
+```
+wget https://stable.repo.amd.com/rocm/gpg/packages.gpg -O - | \
+    gpg --dearmor | \
+    sudo tee /etc/apt/keyrings/amdrocm.gpg > /dev/null
+```
 
-    ```
-    rocminfo | grep -A 15 -B 5 gfx1151
-    ```
+Create the ROCm repository configuration:
 
-7. You should see something like:
+```
+sudo tee /etc/apt/sources.list.d/amdrocm-stable.sources << 'EOF'
+X-Repo-Id: amdrocm-stable
+Types: deb
+URIs: https://stable.repo.amd.com/rocm/core/packages/ubuntu2404/
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/amdrocm.gpg
+Enabled: yes
+EOF
+```
 
-    ```
-    *******
-    Agent 2
-    *******
-      Name:                    gfx1151                <-- Correct GPU ID
-      Uuid:                    GPU-XX
-      Marketing Name:          AMD Radeon Graphics
-      Vendor Name:             AMD
-    ```
+Update the package lists:
 
-8. Run this:
+```
+sudo apt update -y
+```
 
-    ```
-    rocminfo | grep -E 'Agent|Name:|Marketing Name:'
-    ```
+### 5. Install ROCm 10.2 for gfx1151
 
-9. You should see something like:
+Because we intend to compile llama.cpp with GPU acceleration, we need the ROCm development package rather than just the runtime.
 
-    ```
-    HSA Agents
-    Agent 1
-      Name:                    AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
-      Marketing Name:          AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
-      Vendor Name:             CPU
-    Agent 2
-      Name:                    gfx1151                <-- Correct GPU ID
-      Marketing Name:          AMD Radeon Graphics
-      Vendor Name:             AMD
-          Name:                    amdgcn-amd-amdhsa--gfx1151
-          Name:                    amdgcn-amd-amdhsa--gfx11-generic
-    ```
+Install the ROCm 10.2 development stack for the `gfx1151` architecture:
 
-10. Run this:
+```
+sudo apt install -y amdrocm-core-dev10.2-gfx1151
+```
 
-    ```
-    ls -l /dev/kfd /dev/dri/renderD128
-    ```
+This installs the ROCm compiler, HIP development tools, runtime components, and required GPU libraries.
 
-11. You should see something like:
+### 6. Add our user to the required groups
 
-    ```
-    crw-rw---- 1 root render 226, 128 Dec 11 00:19 /dev/dri/renderD128
-    crw-rw---- 1 root render 236,   0 Dec 11 00:19 /dev/kfd
-    ```
+The user running llama.cpp needs access to the GPU device nodes.
 
-    This means that the graphics card is properly accessible in Ubuntu.
+Add the current user to the `render` and `video` groups:
+
+```
+sudo usermod -a -G render,video "$USER"
+```
+
+Reboot to ensure the new group memberships are active:
+
+```
+sudo reboot
+```
+
+After reconnecting, verify group membership:
+
+```
+groups
+```
+
+You should see both `render` and `video` in the output.
+
+### 7. Verify the ROCm compiler
+
+Check the installed HIP compiler:
+
+```
+hipcc --version
+```
+
+The compiler should identify the ROCm 10.2 toolchain and AMD Clang 24.x.
+
+For example:
+
+```
+HIP version: 7.17.x
+AMD clang version 24.0.0
+```
+
+Note that the HIP component version does not necessarily match the overall ROCm version. Verify the ROCm installation separately:
+
+```
+cat /opt/rocm/.info/version 2>/dev/null
+```
+
+### 8. Verify ROCm detects the GPU
+
+Run:
+
+```
+rocminfo | grep -A 15 -B 5 gfx1151
+```
+
+You should see an entry similar to:
+
+```
+*******
+Agent 2
+*******
+  Name:                    gfx1151
+  Uuid:                    GPU-XX
+  Marketing Name:          AMD Radeon Graphics
+  Vendor Name:             AMD
+```
+
+*NOTE: If you don't get a response, you might have to reboot the Proxmox host.*
+
+The important value is `gfx1151`, which identifies the GPU architecture used by the Radeon 8060S.
+
+### 9. Verify the ROCm agents
+
+Run:
+
+```
+rocminfo | grep -E 'Agent|Name:|Marketing Name:'
+```
+
+You should see output similar to:
+
+```
+HSA Agents
+Agent 1
+  Name:                    AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+  Marketing Name:          AMD RYZEN AI MAX+ 395 w/ Radeon 8060S
+  Vendor Name:             CPU
+
+Agent 2
+  Name:                    gfx1151
+  Marketing Name:          AMD Radeon Graphics
+  Vendor Name:             AMD
+      Name:                    amdgcn-amd-amdhsa--gfx1151
+      Name:                    amdgcn-amd-amdhsa--gfx11-generic
+```
+
+The first agent represents the CPU, while the second agent represents the AMD GPU.
+
+### 10. Verify GPU device permissions
+
+Run:
+
+```
+ls -l /dev/kfd /dev/dri/renderD128
+```
+
+You should see something similar to:
+
+```
+crw-rw---- 1 root render 226, 128 Dec 11 00:19 /dev/dri/renderD128
+crw-rw---- 1 root render 236,   0 Dec 11 00:19 /dev/kfd
+```
+
+These device nodes provide access to the AMD GPU compute and rendering interfaces.
+
+Their presence, together with the correct group permissions, confirms that the GPU is accessible to our Ubuntu user.
+
+### 11. Test HIP compilation and GPU execution
+
+Before compiling llama.cpp, we can verify that the ROCm compiler can build and execute a simple GPU kernel.
+
+Create a test program:
+
+```
+cat > /tmp/hiptest.cpp <<'EOF'
+#include <hip/hip_runtime.h>
+#include <cstdio>
+
+__global__ void test_kernel(int *data) {
+    data[0] = 12345;
+}
+
+int main() {
+    int device_count = 0;
+    hipError_t err = hipGetDeviceCount(&device_count);
+
+    if (err != hipSuccess) {
+        printf("GPU detection failed: %s\n", hipGetErrorString(err));
+        return 1;
+    }
+
+    printf("GPU devices detected: %d\n", device_count);
+
+    int *data = nullptr;
+    err = hipMalloc(&data, sizeof(int));
+
+    if (err != hipSuccess) {
+        printf("hipMalloc failed: %s\n", hipGetErrorString(err));
+        return 1;
+    }
+
+    test_kernel<<<1, 1>>>(data);
+
+    err = hipDeviceSynchronize();
+    if (err != hipSuccess) {
+        printf("Kernel execution failed: %s\n", hipGetErrorString(err));
+        hipFree(data);
+        return 1;
+    }
+
+    int result = 0;
+    hipMemcpy(&result, data, sizeof(int), hipMemcpyDeviceToHost);
+
+    printf("GPU kernel result: %d\n", result);
+
+    hipFree(data);
+    return result == 12345 ? 0 : 1;
+}
+EOF
+```
+
+Compile it for the Strix Halo GPU:
+
+```
+/opt/rocm/core-10.2/bin/hipcc \
+    --offload-arch=gfx1151 \
+    /tmp/hiptest.cpp \
+    -o /tmp/hiptest
+```
+
+Run the test:
+
+```
+/tmp/hiptest
+```
+
+Expected output:
+
+```
+GPU devices detected: 1
+GPU kernel result: 12345
+```
+
+If both results appear, we have verified that the ROCm compiler can detect the GPU, allocate unified memory, execute a GPU kernel, and retrieve its result.
+
+### 12. Monitor unified GPU memory with AMD SMI
+
+Strix Halo uses unified memory shared between the CPU and GPU. Consequently, traditional VRAM reporting does not represent the GPU's total available memory.
+
+ROCm 10.2 includes AMD SMI, which can report GPU-accessible GTT memory.
+
+Check the AMD SMI version:
+
+```
+amd-smi version
+```
+
+Monitor GPU memory:
+
+```
+amd-smi monitor --gpu 0
+```
+
+For example, our system reports:
+
+```
+GPU  XCP  POWER   GPU_T   MEM_T   GFX_CLK   GFX%   MEM%   ENC%   DEC%       GTT_USAGE
+  0    0   19 W   39 °C     N/A   645 MHz    0 %    N/A    N/A    N/A   20.3/ 96.0 GB
+```
+
+The `GTT_USAGE` column reports GPU-accessible unified memory usage.
+
+In this example, 20.3 GB is being used out of 96 GB available.
+
+### ROCm installation complete
+
+At this point, we have:
+
+- Ubuntu 24.04 with a supported HWE kernel.
+- AMD's built-in GPU kernel driver.
+- ROCm 10.2.0 development environment.
+- HIP compiler targeting `gfx1151`.
+- GPU detection through `rocminfo`.
+- GPU device access through `/dev/kfd` and `/dev/dri/renderD128`.
+- Successful HIP compilation and GPU kernel execution.
+- AMD SMI monitoring of unified GPU memory.
+
+We are now ready to configure and compile llama.cpp with the ROCm HIP backend.
 
 # Success!
 
